@@ -60,6 +60,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .fw{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:14px;font-weight:600;color:#0d4f7a}
 .fw button{background:#1f8fd6;color:#fff;border:0;border-radius:10px;min-height:44px;padding:0 14px;font:600 15px Inter,sans-serif;cursor:pointer;flex:none}
 .fw button:disabled{opacity:.6}
+.vrow{display:flex;justify-content:center;gap:8px;margin-top:14px}
 .ctrls{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px}
 .btn{font:600 16px Inter,sans-serif;min-height:56px;border-radius:16px;border:0;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);display:flex;align-items:center;justify-content:center;gap:6px}
 .btn[hidden]{display:none}
@@ -166,6 +167,7 @@ section{margin-top:34px}
     <button class="btn" id="skip" aria-label="Saltar ejercicio">Saltar<svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
   </div>
 
+  <div class="vrow"><button class="chip" id="voz" aria-pressed="true">Voz: activada</button></div>
   <p class="pre" id="pre">Antes de arrancar: unos tragos de agua y la botella a mano.</p>
 
   <div class="total">
@@ -291,7 +293,20 @@ if(!ROUT[cfg.r])cfg.r='caminata';if(!MINS.includes(cfg.m))cfg.m=20;if(cfg.mode!=
 let lv=store.get('mec-lvl',{l:0,p:0});lv.l=Math.max(0,Math.min(LV.length-1,lv.l|0));lv.p=+lv.p||0;
 let blocks=[],idx=0,rem=0,running=false,endAt=0,finished=false,ctx=null,lock=null,sessMin=20,lastCue=0,sipT=null;
 const before=i=>blocks.slice(0,i).reduce((a,b)=>a+b[1],0);
-function sip(){$('sip').classList.add('show');beep(990,140,2);clearTimeout(sipT);sipT=setTimeout(()=>$('sip').classList.remove('show'),30000)}
+let voiceOn=store.get('mec-voz',true)!==false,voice=null,halfSaid=false;
+const SS='speechSynthesis' in window?window.speechSynthesis:null;
+function pickVoice(){if(!SS)return;try{const v=SS.getVoices();voice=v.find(x=>/^es[-_]AR/i.test(x.lang))||v.find(x=>/^es[-_](419|US|MX)/i.test(x.lang))||v.find(x=>/^es/i.test(x.lang))||null}catch(e){}}
+if(SS){pickVoice();try{SS.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+function speak(t,q){if(!voiceOn||!SS)return;try{if(!q)SS.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:'es-AR';if(voice)u.voice=voice;u.rate=1;SS.speak(u)}catch(e){}}
+const NUM=['','un','dos','tres','cuatro','cinco'];
+function durTxt(s){const m=Math.floor(s/60),r=s%60;let t='';if(m)t=(NUM[m]||m)+(m===1?' minuto':' minutos');if(r)t+=(t?' y ':'')+r+' segundos';return t}
+const ANIMO=['Vas muy bien.','Respirá tranqui.','Eso, a tu ritmo.','Muy bien, seguí así.'];
+let sayT=null;
+function sayLater(ms){clearTimeout(sayT);sayT=setTimeout(()=>{if(running&&!finished)sayBlock()},ms)}
+function sayBlock(q){const [k,d]=blocks[idx],last=idx===blocks.length-1;
+ speak(`${last?'Último tramo. ':''}Ahora, ${EX[k][0].toLowerCase()}, ${durTxt(d)}. ${EX[k][1].split('. ')[0].replace(/\.$/,'')}.${!last&&idx>1&&Math.random()<.4?' '+ANIMO[Math.floor(Math.random()*ANIMO.length)]:''}`,q)}
+function vozUI(){const b=$('voz');b.hidden=!SS;b.setAttribute('aria-pressed',voiceOn);b.textContent=voiceOn?'Voz: activada':'Voz: apagada'}
+function sip(){$('sip').classList.add('show');beep(990,140,2);speak('Momento de unos tragos de agua.',true);clearTimeout(sipT);sipT=setTimeout(()=>$('sip').classList.remove('show'),30000)}
 
 function build(){
  const R=cfg.mode==='plan'?LV[lv.l]:ROUT[cfg.r],mins=cfg.mode==='plan'?LV[lv.l].m:cfg.m,cool=120;
@@ -299,7 +314,7 @@ function build(){
  blocks=[['suave',R.warm]];
  while(left>0){const [k,s]=R.loop[i%R.loop.length];const d=Math.min(s,left);blocks.push([k,d]);left-=d;i++}
  blocks.push(['estira',cool]);
- idx=0;rem=blocks[0][1]*1000;running=false;finished=false;lastCue=0;
+ idx=0;rem=blocks[0][1]*1000;running=false;finished=false;lastCue=0;halfSaid=false;
  clearTimeout(sipT);$('sip').classList.remove('show');
 }
 
@@ -358,10 +373,11 @@ async function wake(on){
 
 function go(i){
  idx=Math.max(0,Math.min(blocks.length-1,i));rem=blocks[idx][1]*1000;finished=false;
- if(running)endAt=Date.now()+rem;render();
+ if(running){endAt=Date.now()+rem;sayLater(250)}render();
 }
 function finish(){
  running=false;finished=true;rem=0;wake(false);beep(880,250,3);markToday();
+ setTimeout(()=>speak('¡Terminaste! Muy bien. Tomá un vaso de agua y contame cómo te sentiste.'),1100);
  $('feelQ').hidden=false;$('feelA').hidden=true;$('feel').classList.add('show');
  clearTimeout(sipT);$('sip').classList.remove('show');
  $('feelW').disabled=false;$('feelW').textContent='Tomé un vaso';
@@ -395,10 +411,11 @@ const tick=setInterval(()=>{
  rem=endAt-Date.now();
  if(rem<=0){
   if(idx>=blocks.length-1){finish();return}
-  idx++;rem=blocks[idx][1]*1000;endAt=Date.now()+rem;beep(660,300,2);
+  idx++;rem=blocks[idx][1]*1000;endAt=Date.now()+rem;beep(660,300,2);sayLater(750);
   const el=before(idx);
   if(idx<blocks.length-1&&el-lastCue>=600){lastCue=el;setTimeout(sip,1200)}
  }else if(rem<3200&&rem>2800)beep(520,120);
+ if(!halfSaid){const tot=before(blocks.length);if(before(idx)+(blocks[idx][1]-rem/1000)>=tot/2){halfSaid=true;speak('Vas por la mitad. Muy bien.',true)}}
  render();
 },250);
 
@@ -406,8 +423,11 @@ $('play').addEventListener('click',()=>{
  try{if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume&&ctx.resume()}catch(e){ctx=null}
  if(finished)build();
  $('feel').classList.remove('show');
+ const fresh=idx===0&&rem===blocks[0][1]*1000;
  running=!running;
- if(running){endAt=Date.now()+rem;beep(660,180);wake(true)}else wake(false);
+ if(running){endAt=Date.now()+rem;beep(660,180);wake(true);
+  if(fresh){speak(`Arrancamos. ${cfg.mode==='plan'?'Nivel '+(lv.l+1)+', ':''}${durTxt(sessMin*60)} en total.`);sayBlock(true)}else speak('Seguimos.')}
+ else{wake(false);speak('Pausa.')}
  render();
 });
 $('skip').addEventListener('click',()=>{if(finished)return;if(idx>=blocks.length-1)finish();else{go(idx+1);beep(660,150)}});
@@ -519,6 +539,9 @@ $('bkYes').addEventListener('click',()=>{
  build();top();render();history();water();
  msg(`¡Listo! Recuperaste ${o.hist.length} sesiones y seguís en el nivel ${lv.l+1}.`);
 });
+
+$('voz').addEventListener('click',()=>{voiceOn=!voiceOn;store.set('mec-voz',voiceOn);vozUI();if(voiceOn)speak('Voz activada.');else try{SS&&SS.cancel()}catch(e){}});
+vozUI();
 
 $('guide').innerHTML=Object.keys(EX).map(k=>`<div><b>${EX[k][0]}</b><p>${EX[k][1]}</p></div>`).join('');
 
