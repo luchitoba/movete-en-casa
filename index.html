@@ -121,6 +121,16 @@ section{margin-top:34px}
 .sy details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accd);font-weight:600}
 .sy .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .syst{font-weight:600}
+main>section>h2{margin:0}
+.shead{display:flex;width:100%;align-items:center;gap:10px;background:none;border:0;padding:6px 0;margin:0;color:inherit;font:inherit;cursor:pointer;min-height:48px;text-align:left}
+.shead .stt{flex:none}
+.shead .ssum{margin-left:auto;font:500 14px Inter,sans-serif;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.shead svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+main>section.closed .shead svg{transform:rotate(-90deg)}
+main>section.closed .sbody{display:none}
+main>section{border-bottom:1px solid var(--line);padding-bottom:6px}
+.sbody{padding:6px 0 18px}
+@media(prefers-reduced-motion:reduce){.shead svg{transition:none}}
 .guide{display:grid;gap:8px}
 .guide div{background:var(--card);border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
 .guide b{font:800 16px Archivo,sans-serif}.guide p{margin:2px 0 0;font-size:15px;color:var(--sub)}
@@ -615,6 +625,29 @@ $('bkYes').addEventListener('click',()=>{
 
 $('voz').addEventListener('click',()=>{voiceOn=!voiceOn;store.set('mec-voz',voiceOn);vozUI();if(voiceOn)speak('Voz activada.');else try{SS&&SS.cancel()}catch(e){}});
 vozUI();
+
+/* ---- Tarjetas que se contraen ---- */
+{
+ const open=store.get('mec-open',{}),SUM={'agua-de-hoy':'wnum','calorias-de-hoy':'calHoy','esta-semana':'wtxt','celular-y-tablet':'syState'};
+ for(const sec of document.querySelectorAll('main > section')){
+  const h=sec.querySelector(':scope > h2');if(!h)continue;
+  const t=h.textContent.trim(),id=t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  const body=document.createElement('div');body.className='sbody';body.id='sb-'+id;
+  while(h.nextSibling)body.appendChild(h.nextSibling);sec.appendChild(body);
+  h.textContent='';
+  const b=document.createElement('button');b.className='shead';b.setAttribute('aria-controls',body.id);
+  b.innerHTML='<span class="stt"></span><span class="ssum"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  b.querySelector('.stt').textContent=t;h.appendChild(b);
+  sec.dataset.sum=SUM[id]||'';
+  const set=o=>{sec.classList.toggle('closed',!o);b.setAttribute('aria-expanded',String(o));sum(sec)};
+  b.addEventListener('click',()=>{const o=sec.classList.contains('closed');set(o);open[id]=o;store.set('mec-open',open)});
+  set(own(open,id)?!!open[id]:id!=='como-se-hace-cada-uno');
+ }
+ function sum(sec){const s=sec.querySelector('.ssum'),k=sec.dataset.sum,el=k&&document.getElementById(k);
+  s.textContent=sec.classList.contains('closed')&&el?el.textContent.replace(/\s+/g,' ').trim():''}
+ const all=()=>document.querySelectorAll('main > section.closed').forEach(sum);
+ const foldT=setInterval(all,1500);document.addEventListener('click',()=>setTimeout(all,80));
+}
 
 $('guide').innerHTML=Object.keys(EX).map(k=>`<div><b>${EX[k][0]}</b><p>${EX[k][1]}</p></div>`).join('');
 

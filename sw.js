@@ -1,6 +1,6 @@
 // Movete en casa: guarda la app para que funcione sin internet.
 // Cuando cambies la app, subí este número (v2, v3...) para que el celular tome la versión nueva.
-const CACHE = 'movete-v4';
+const CACHE = 'movete-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
