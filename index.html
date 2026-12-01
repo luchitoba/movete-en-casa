@@ -247,7 +247,7 @@ main>section{border-bottom:1px solid var(--line);padding-bottom:6px}
     <p class="tip">Ritmo de caminata rápida: que te agites un poco pero puedas hablar. La app deja la pantalla prendida; si la apagás o cambiás de app, el celular puede dejar de medir la distancia y de hablarte hasta que vuelvas.</p>
   </div>
 
-  <div class="vrow"><button class="chip" id="voz" aria-pressed="true">Voz: activada</button></div>
+  <div class="vrow"><button class="chip" id="voz" aria-pressed="true">Voz: activada</button><button class="chip" id="duck" aria-pressed="true">Bajar la música: sí</button></div>
 
   <div class="feel" id="feel">
     <div class="fw"><span>Ahora, un vaso de agua</span><button id="feelW">Tomé un vaso</button></div>
@@ -410,7 +410,20 @@ let voiceOn=store.get('mec-voz',true)!==false,voice=null,halfSaid=false;
 const SS='speechSynthesis' in window?window.speechSynthesis:null;
 function pickVoice(){if(!SS)return;try{const v=SS.getVoices();voice=v.find(x=>/^es[-_]AR/i.test(x.lang))||v.find(x=>/^es[-_](419|US|MX)/i.test(x.lang))||v.find(x=>/^es/i.test(x.lang))||null}catch(e){}}
 if(SS){pickVoice();try{SS.addEventListener('voiceschanged',pickVoice)}catch(e){}}
-function speak(t,q){if(!voiceOn||!SS)return;try{if(!q)SS.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:'es-AR';if(voice)u.voice=voice;u.rate=1;SS.speak(u)}catch(e){}}
+/* Para que Android baje la música de otras apps mientras habla: un audio corto (menos de 5 s) que el celular trata como aviso */
+let duckOn=store.get('mec-duck',true)!==false,duckA=null,duckN=0;
+function duckEl(){
+ if(duckA)return duckA;
+ try{const sr=8000,n=Math.round(sr*4.5),buf=new ArrayBuffer(44+n),v=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128+(i&1));
+  duckA=new Audio(URL.createObjectURL(new Blob([buf],{type:'audio/wav'})));duckA.preload='auto';
+  duckA.addEventListener('ended',()=>{try{if(duckOn&&SS&&(SS.speaking||SS.pending)&&duckN<6){duckN++;duckA.currentTime=0;duckA.play().catch(()=>{})}}catch(e){}});
+ }catch(e){duckA=null}
+ return duckA}
+function duck(){if(!duckOn||!voiceOn)return;const a=duckEl();if(!a)return;duckN=0;try{a.currentTime=0;const p=a.play();p&&p.catch(()=>{})}catch(e){}}
+function speak(t,q){if(!voiceOn||!SS)return;try{if(!q)SS.cancel();duck();const u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:'es-AR';if(voice)u.voice=voice;u.rate=1;u.volume=1;setTimeout(()=>{try{SS.speak(u)}catch(e){}},duckOn?350:0)}catch(e){}}
 const NUM=['','un','dos','tres','cuatro','cinco'];
 function durTxt(s){const m=Math.floor(s/60),r=s%60;let t='';if(m)t=(NUM[m]||m)+(m===1?' minuto':' minutos');if(r)t+=(t?' y ':'')+r+' segundos';return t}
 const ANIMO=['Vas muy bien.','Respirá tranqui.','Eso, a tu ritmo.','Muy bien, seguí así.'];
@@ -418,7 +431,8 @@ let sayT=null;
 function sayLater(ms){clearTimeout(sayT);sayT=setTimeout(()=>{if(running&&!finished)sayBlock()},ms)}
 function sayBlock(q){const [k,d]=blocks[idx],last=idx===blocks.length-1;
  speak(`${last?'Último tramo. ':''}Ahora, ${EX[k][0].toLowerCase()}, ${durTxt(d)}. ${EX[k][1].split('. ')[0].replace(/\.$/,'')}.${!last&&idx>1&&Math.random()<.4?' '+ANIMO[Math.floor(Math.random()*ANIMO.length)]:''}`,q)}
-function vozUI(){const b=$('voz');b.hidden=!SS;b.setAttribute('aria-pressed',voiceOn);b.textContent=voiceOn?'Voz: activada':'Voz: apagada'}
+function vozUI(){const b=$('voz');b.hidden=!SS;b.setAttribute('aria-pressed',voiceOn);b.textContent=voiceOn?'Voz: activada':'Voz: apagada';
+ const d=$('duck');d.hidden=!SS||!voiceOn;d.setAttribute('aria-pressed',duckOn);d.textContent=duckOn?'Bajar la música: sí':'Bajar la música: no'}
 function sip(){$('sip').classList.add('show');beep(990,140,2);speak('Momento de unos tragos de agua.',true);clearTimeout(sipT);sipT=setTimeout(()=>$('sip').classList.remove('show'),30000)}
 
 function build(){
@@ -680,6 +694,7 @@ $('bkYes').addEventListener('click',()=>{
 });
 
 $('voz').addEventListener('click',()=>{voiceOn=!voiceOn;store.set('mec-voz',voiceOn);vozUI();if(voiceOn)speak('Voz activada.');else try{SS&&SS.cancel()}catch(e){}});
+$('duck').addEventListener('click',()=>{duckOn=!duckOn;store.set('mec-duck',duckOn);vozUI();if(duckOn){duckEl();speak('Probando: la música tendría que bajar mientras hablo.')}});
 vozUI();
 
 /* ---- Caminata afuera ---- */
