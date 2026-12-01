@@ -113,6 +113,8 @@ section{margin-top:34px}
 .cal{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:10px}
 .cal .num{font:800 40px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.cal .num small{font:600 16px Inter,sans-serif;color:var(--sub)}
 .cal p{margin:0;color:var(--sub)}
+.cal .ctot{color:var(--ink);font-weight:600;border-top:1px solid var(--line);padding-top:10px}
+.cal .ctot:empty{display:none}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
 .prow input{font:16px Inter,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
 .prow .btn{min-height:48px;padding:0 18px}
@@ -281,6 +283,7 @@ main>section{border-bottom:1px solid var(--line);padding-bottom:6px}
     <div class="cal">
       <div class="num" id="calHoy"></div>
       <p id="calSub"></p>
+      <p class="ctot" id="calTot"></p>
       <label for="peso" style="font-weight:600">Tu peso (kg)</label>
       <div class="prow"><input id="peso" type="number" inputmode="decimal" min="30" max="250" step="0.5" placeholder="Por ejemplo, 78"><button class="btn" id="pesoOk">Guardar</button></div>
       <p class="tip" style="margin:0">Es una estimación según tu peso y el tipo de ejercicio. Cuenta solo lo que hacés con la app, no todo lo que gastás en el día con el trabajo y lo demás.</p>
@@ -516,7 +519,8 @@ function finish(){
 function answer(f){
  const hist=store.get('mec-hist',[]),R0=outRec,plan=R0?R0.plan:cfg.mode==='plan',before=lv.l,sm=R0?R0.m:sessMin,sMet=R0?R0.met:sessMet;
  const rec={d:iso(new Date()),m:sm,n:plan?lv.l+1:0,f,met:Math.round(sMet*100)/100,t:Date.now()};if(R0){rec.o=1;if(R0.km>=0.05)rec.km=Math.round(R0.km*100)/100}
- hist.push(rec);store.set('mec-hist',hist.slice(-500));
+ {const kk=kcal(sm,sMet);if(kk)rec.k=kk}
+ hist.push(rec);store.set('mec-hist',hist.slice(-5000));
  let t,p;
  if(plan){
   lv.p+=f==='ganas'?1:f==='justo'?.5:-1.5;
@@ -582,10 +586,11 @@ function history(){
  $('wtxt').textContent=n?`${n} ${n===1?'día':'días'} esta semana`:'Todavía ningún día esta semana';
  $('mark').hidden=ds.has(iso(t));
  const all=store.get('mec-hist',[]),h=all.slice(-6).reverse();
- $('hist').innerHTML=h.map(x=>{const [y,m,d]=String(x.d).split('-');const f=own(FEEL,x.f)?FEEL[x.f]:'';const k=kcal(+x.m||0,+x.met||3.3);
+ $('hist').innerHTML=h.map(x=>{const [y,m,d]=String(x.d).split('-');const f=own(FEEL,x.f)?FEEL[x.f]:'';const k=kx(x);
   return `<li><span>${+d}/${+m} · ${+x.m||0} min${x.o?' · afuera'+(x.km?' '+String(+x.km).replace('.',',')+' km':''):''}${x.n?' · nivel '+(+x.n):''}${k?' · ~'+k+' kcal':''}</span><span>${f}</span></li>`}).join('');
  const tm=all.reduce((a,x)=>a+(+x.m||0),0);
- $('htot').textContent=all.length?`${all.length} ${all.length===1?'sesión':'sesiones'} en total, ${tm} minutos de movimiento.`:'';
+ const tkc=all.reduce((s,x)=>s+kx(x),0);
+ $('htot').textContent=all.length?`${all.length} ${all.length===1?'sesión':'sesiones'} en total, ${tm} minutos de movimiento${tkc?', ~'+tkc.toLocaleString('es-AR')+' kcal':''}.`:'';
  calCard(all);bkInfo();
 }
 function own(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
@@ -616,11 +621,14 @@ const wt=setInterval(water,30000);
 
 /* ---- Calorías ---- */
 function peso(){const kg=+store.get('mec-peso',0);return kg>=30&&kg<=250?kg:0}
+function kx(x){return +x.k>0?+x.k:kcal(+x.m||0,+x.met||3.3)}
 function kcal(min,met){const kg=peso();return kg?Math.round(met*3.5*kg/200*min):0}
 function calCard(all){
  const t=new Date(),hoy=iso(t),mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));const m0=iso(mon);
  const tod=all.filter(x=>x.d===hoy),wk=all.filter(x=>x.d>=m0&&x.d<=hoy);
- const sum=a=>a.reduce((s,x)=>s+kcal(+x.m||0,+x.met||3.3),0);
+ const sum=a=>a.reduce((s,x)=>s+kx(x),0);
+ const tk=sum(all),tm=all.reduce((s,x)=>s+(+x.m||0),0);
+ $('calTot').textContent=tk?`Desde que empezaste: ~${tk.toLocaleString('es-AR')} kcal en ${all.length} ${all.length===1?'sesión':'sesiones'} (${tm.toLocaleString('es-AR')} min).`:'';
  const n=$('calHoy');n.textContent='';
  if(!peso()){n.textContent='—';$('calSub').textContent='Poné tu peso acá abajo y te las calculo.';return}
  n.append('~'+sum(tod)+' ',Object.assign(document.createElement('small'),{textContent:'kcal'}));
@@ -655,8 +663,8 @@ $('bkCopy').addEventListener('click',()=>{
 function clean(o){
  if(!o||typeof o!=='object'||o.app!=='movete-en-casa')throw 0;
  const num=(x,a,b)=>{x=+x;return Number.isFinite(x)?Math.max(a,Math.min(b,x)):a};
- const hist=(Array.isArray(o.hist)?o.hist:[]).filter(x=>x&&typeof x.d==='string'&&DRE.test(x.d)).slice(-500)
-  .map(x=>({d:x.d,m:Math.round(num(x.m,0,120)),n:Math.round(num(x.n,0,LV.length)),f:typeof x.f==='string'&&own(FEEL,x.f)?x.f:'justo',met:x.met==null?3.3:num(x.met,1,8),t:Number.isFinite(+x.t)&&+x.t>0?+x.t:undefined,o:x.o?1:undefined,km:Number.isFinite(+x.km)&&+x.km>0?Math.round(Math.min(+x.km,100)*100)/100:undefined}));
+ const hist=(Array.isArray(o.hist)?o.hist:[]).filter(x=>x&&typeof x.d==='string'&&DRE.test(x.d)).slice(-5000)
+  .map(x=>({d:x.d,m:Math.round(num(x.m,0,120)),n:Math.round(num(x.n,0,LV.length)),f:typeof x.f==='string'&&own(FEEL,x.f)?x.f:'justo',met:x.met==null?3.3:num(x.met,1,8),t:Number.isFinite(+x.t)&&+x.t>0?+x.t:undefined,k:Number.isFinite(+x.k)&&+x.k>0?Math.round(Math.min(+x.k,5000)):undefined,o:x.o?1:undefined,km:Number.isFinite(+x.km)&&+x.km>0?Math.round(Math.min(+x.km,100)*100)/100:undefined}));
  const dias=(Array.isArray(o.dias)?o.dias:[]).filter(d=>typeof d==='string'&&DRE.test(d)).slice(-400);
  const agua={};
  if(o.agua&&typeof o.agua==='object')for(const k of Object.keys(o.agua).filter(k=>DRE.test(k)).sort().slice(-14)){
@@ -860,7 +868,7 @@ function merge(L,R){
  const pick=k=>(+(R.meta[k]||0))>(+(L.meta[k]||0))?R:L,meta={};
  for(const k of ['lvl','cfg','peso'])meta[k]=Math.max(+(L.meta[k]||0),+(R.meta[k]||0));
  const pk=pick('peso');
- return{app:'movete-en-casa',v:2,hist:hist.slice(-500),dias,agua,aguaDel,lvl:hist.some(x=>x.n)?replay(hist.slice(-500)):pick('lvl').lvl,cfg:pick('cfg').cfg,peso:pk.peso||L.peso||R.peso||0,meta}}
+ return{app:'movete-en-casa',v:2,hist:hist.slice(-5000),dias,agua,aguaDel,lvl:hist.some(x=>x.n)?replay(hist.slice(-5000)):pick('lvl').lvl,cfg:pick('cfg').cfg,peso:pk.peso||L.peso||R.peso||0,meta}}
 function replay(h){let l=0,p=0;const top=LV.length-1;
  for(const x of h){if(!x.n)continue;p+=x.f==='ganas'?1:x.f==='justo'?.5:-1.5;
   if(p>=2&&l<top){l++;p=0}else if(p>=2)p=1;else if(p<=-2&&l>0){l--;p=0}else if(p<=-2)p=-1}
