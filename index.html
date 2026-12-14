@@ -160,6 +160,16 @@ main>section{border-bottom:1px solid var(--line);padding-bottom:6px}
 .fwt button:disabled{opacity:.4}
 .fwt span{font-weight:600}
 #fhow{margin:4px 0 0;color:var(--sub);font-size:15px;text-align:left}
+.rgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px;grid-column:1/-1}
+.rgrid span{aspect-ratio:1;border-radius:8px;display:grid;place-items:center;font:700 12px Inter,sans-serif;background:var(--track);color:var(--sub)}
+.rgrid span.tr{background:light-dark(#ffe3d6,#3d2219);color:var(--accd)}
+.rgrid span.ok{background:var(--sun);color:#2a1810}
+.rgrid span.nx{outline:3px solid var(--acc);outline-offset:-1px}
+.rctrls[hidden],.rbtns[hidden]{display:none}
+.conf .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rctrls{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}
+.rbtns{display:grid;gap:10px;margin-top:4px}
+.linkbtn{background:none;border:0;color:var(--sub);font:500 14px Inter,sans-serif;text-decoration:underline;min-height:44px;cursor:pointer;padding:0}
 .guide{display:grid;gap:8px}
 .guide div{background:var(--card);border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
 .guide b{font:800 16px Archivo,sans-serif}.guide p{margin:2px 0 0;font-size:15px;color:var(--sub)}
@@ -190,6 +200,7 @@ main>section{border-bottom:1px solid var(--line);padding-bottom:6px}
     <button class="chip" data-mode="free">Elegir rutina</button>
     <button class="chip" data-mode="out">Afuera</button>
     <button class="chip" data-mode="str">Fuerza</button>
+    <button class="chip" data-mode="reto">Reto 28 días</button>
   </div>
 
   <div class="pc" id="pc">
@@ -281,6 +292,27 @@ main>section{border-bottom:1px solid var(--line);padding-bottom:6px}
     <div class="octrls"><button class="btn go" id="fgo">Empezar</button><button class="btn" id="fend" disabled>Terminar</button></div>
     <div class="total"><div class="bar"><i id="fbar"></i></div><div class="tline"><span id="fdone"></span><span id="fleft"></span></div></div>
     <p class="tip">Hacelo 2 o 3 veces por semana, con un día de descanso entre medio. Movimientos lentos y controlados, respirando. Cansancio está bien; si algo duele, pará. Si tenés dudas con algún ejercicio o con subir el peso, consultalo con tu médica.</p>
+  </div>
+
+  <div id="retoP" hidden>
+    <div class="pc" id="rpc">
+      <div><small>Reto 28 días · peso del cuerpo</small><b id="rT"></b><span id="rD"></span></div>
+      <div class="rgrid" id="rgrid" aria-hidden="true"></div>
+    </div>
+    <div class="fcard" aria-live="polite">
+      <div class="fstep" id="rstep"></div>
+      <div class="fname" id="rname"></div>
+      <div class="fbig" id="rbig"></div>
+      <div class="fsub" id="rsub"></div>
+      <p id="rhow" style="margin:4px 0 0;color:var(--sub);font-size:15px;text-align:left"></p>
+    </div>
+    <p class="next" id="rnext"></p>
+    <div class="rctrls" id="rtrain"><button class="btn go" id="rgo">Empezar</button><button class="btn" id="rskip" disabled>Saltar</button><button class="btn" id="rend" disabled>Terminar</button></div>
+    <div class="rbtns" id="rrest" hidden><button class="btn go" id="rwalk">Ir a caminar</button><button class="btn" id="rdone">Marcar el día como hecho</button></div>
+    <div class="total"><div class="bar"><i id="rbar"></i></div><div class="tline"><span id="rdoneT"></span><span id="rleft"></span></div></div>
+    <p class="tip">Todo es por tiempo: la voz te dice qué hacer, cuándo cambiar y cuándo descansar. Cada ejercicio tiene una opción más fácil; usala sin culpa. Cansancio está bien; si algo duele, pará. En un mes vas a notar más fuerza y energía; los cambios en el cuerpo llevan un poco más.</p>
+    <p style="text-align:center;margin:6px 0 0"><button class="linkbtn" id="rreset">Reiniciar el reto</button></p>
+    <div class="conf" id="rconf" hidden><span>¿Reiniciar el reto desde el día 1? Lo que ya hiciste queda en el historial.</span><div class="row"><button class="yes" id="ryes">Sí, reiniciar</button><button id="rno">Cancelar</button></div></div>
   </div>
 
   <div class="vrow"><button class="chip" id="voz" aria-pressed="true">Voz: activada</button><button class="chip" id="duck" aria-pressed="true">Bajar la música: sí</button></div>
@@ -446,6 +478,27 @@ const FX=[
  {k:'curl',n:'Curl de bíceps',u:'r',side:1,w:[2,5],h:'Parado, con el codo pegado al cuerpo, subí la mancuerna doblando el brazo y bajala despacio.'},
  {k:'granjero',n:'Caminata del granjero',u:'s',w:[8,14],h:'Caminá por la casa con la mancuerna colgando a un costado, hombros atrás y panza firme. Cambiá de mano en cada serie.'}];
 const WEIGHTS=[2,5,8,10,14],FREST=60;
+/* Reto 28 días con el peso del cuerpo (plan propio de la app) */
+const RW=[{w:30,r:30,n:2},{w:35,r:25,n:2},{w:40,r:20,n:3},{w:45,r:20,n:3}];
+const RX={
+ sent:{n:'Sentadillas',h:'Pies al ancho de los hombros, bajá la cola hacia atrás como para sentarte y subí. Más fácil: bajá hasta tocar una silla.'},
+ zanc:{n:'Zancadas hacia atrás',h:'Un paso largo hacia atrás, bajá la rodilla de atrás cerca del piso y volvé. Alterná piernas. Más fácil: agarrado de una silla.'},
+ puente:{n:'Puente de glúteos',h:'Boca arriba, rodillas dobladas. Subí la cadera apretando los glúteos y bajá despacio.'},
+ talon:{n:'Elevación de talones',h:'Parado y apoyado en la pared, subí en puntas de pie y bajá despacio.'},
+ dead:{n:'Bicho muerto',h:'Boca arriba, brazos al techo y rodillas dobladas en el aire. Estirá un brazo y la pierna contraria sin despegar la espalda baja del piso, y alterná.'},
+ planchaR:{n:'Plancha con rodillas',h:'Antebrazos y rodillas en el piso, cuerpo recto. Apretá la panza y respirá.'},
+ plancha:{n:'Plancha',h:'Antebrazos y puntas de pie en el piso, cuerpo recto. Más fácil: apoyá las rodillas.'},
+ flexM:{n:'Flexiones en la mesa',h:'Manos en el borde de una mesa firme, cuerpo recto. Bajá el pecho y empujá.'},
+ flexR:{n:'Flexiones con rodillas',h:'Manos en el piso, rodillas apoyadas, cuerpo recto de cabeza a rodillas. Bajá el pecho y empujá. Más fácil: en la mesa.'},
+ fondos:{n:'Fondos en una silla',h:'Manos en el borde de una silla firme a tu espalda, bajá doblando los codos y subí. Más fácil: poco recorrido. Si molesta el hombro, hacé plancha.'},
+ superman:{n:'Superman',h:'Boca abajo, levantá un poco brazos y piernas del piso, sostené un segundo y bajá.'},
+ escal:{n:'Escaladores lentos',h:'Manos en el piso o en la mesa, llevá una rodilla hacia el pecho y después la otra, sin apuro.'},
+ lateral:{n:'Plancha lateral',h:'De costado, apoyado en el antebrazo y la rodilla de abajo, cadera arriba. A la mitad te aviso para cambiar de lado.',half:'Cambiá de lado.'},
+ pared:{n:'Sentadilla en la pared',h:'Espalda contra la pared, bajá como sentado en una silla invisible y quedate ahí. Más fácil: no bajes tanto.'}};
+const RDAY=['A','walk','B','rest','C','walk','rest'];
+const RTYPE={A:{n:'Piernas y core',x:w=>['sent','zanc','puente','talon','dead',w>1?'plancha':'planchaR']},
+ B:{n:'Brazos, espalda y core',x:w=>[w>1?'flexR':'flexM','fondos','superman','escal','lateral','pared']},
+ C:{n:'Cuerpo completo',x:w=>['sent',w>1?'flexR':'flexM','puente','escal','zanc',w>1?'plancha':'planchaR']}};
 const wName=kg=>kg===10?'la Corebag de 10 kilos':`la mancuerna de ${kg} kilos`;
 const wLab=kg=>kg===10?'Corebag de 10 kg':`Mancuerna de ${kg} kg`;
 const FEEL={cansado:'Quedé muy cansado',justo:'Bien, justo',ganas:'Me quedé con ganas'};
@@ -456,7 +509,7 @@ const hhmm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).pa
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
 let cfg=store.get('mec-cfg',{mode:'plan',r:'caminata',m:20});
-if(!ROUT[cfg.r])cfg.r='caminata';if(!MINS.includes(cfg.m))cfg.m=20;if(!['free','out','str'].includes(cfg.mode))cfg.mode='plan';
+if(!ROUT[cfg.r])cfg.r='caminata';if(!MINS.includes(cfg.m))cfg.m=20;if(!['free','out','str','reto'].includes(cfg.mode))cfg.mode='plan';
 let lv=store.get('mec-lvl',{l:0,p:0});lv.l=Math.max(0,Math.min(LV.length-1,lv.l|0));lv.p=+lv.p||0;
 let flv=store.get('mec-flvl',{l:0,p:0});flv.l=Math.max(0,Math.min(FL.length-1,flv.l|0));flv.p=+flv.p||0;
 let fw=store.get('mec-fw',{});if(!fw||typeof fw!=='object')fw={};
@@ -512,8 +565,8 @@ function hint(){
 function top(){
  for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.mode===cfg.mode);
  const plan=cfg.mode==='plan';
- const out=cfg.mode==='out',str=cfg.mode==='str';
- $('pc').hidden=!plan;$('free').hidden=cfg.mode!=='free';$('homeP').hidden=out||str;$('outP').hidden=!out;$('strP').hidden=!str;if(out){oActUI();oChips()}if(str)fRender();
+ const out=cfg.mode==='out',str=cfg.mode==='str',rt=cfg.mode==='reto';
+ $('pc').hidden=!plan;$('free').hidden=cfg.mode!=='free';$('homeP').hidden=out||str||rt;$('outP').hidden=!out;$('strP').hidden=!str;$('retoP').hidden=!rt;if(rt)rRender();if(out){oActUI();oChips()}if(str)fRender();
  if(plan){
   const L=LV[lv.l];
   $('pcT').textContent=`Nivel ${lv.l+1} de ${LV.length} · ${L.m} min`;
@@ -570,12 +623,16 @@ function finish(){
 }
 
 function answer(f){
- const hist=store.get('mec-hist',[]),R0=outRec,S0=strRec,plan=S0?false:R0?R0.plan:cfg.mode==='plan',before=lv.l,sm=S0?S0.m:R0?R0.m:sessMin,sMet=S0?S0.met:R0?R0.met:sessMet;
- const rec={d:iso(new Date()),m:sm,n:plan?lv.l+1:0,f,met:Math.round(sMet*100)/100,t:Date.now()};if(R0){rec.o=1;if(R0.bike)rec.b=1;if(R0.km>=0.05)rec.km=Math.round(R0.km*100)/100}if(S0)rec.fz=S0.fz;
+ const hist=store.get('mec-hist',[]),R0=outRec,S0=strRec,T0=retoRec,plan=S0||T0?false:R0?R0.plan:cfg.mode==='plan',before=lv.l,sm=T0?T0.m:S0?S0.m:R0?R0.m:sessMin,sMet=T0?T0.met:S0?S0.met:R0?R0.met:sessMet;
+ const rec={d:iso(new Date()),m:sm,n:plan?lv.l+1:0,f,met:Math.round(sMet*100)/100,t:Date.now()};if(R0){rec.o=1;if(R0.bike)rec.b=1;if(R0.km>=0.05)rec.km=Math.round(R0.km*100)/100}if(S0)rec.fz=S0.fz;if(T0){rec.rt=T0.day;rec.rg=T0.gen}
  {const kk=kcal(sm,sMet);if(kk)rec.k=kk}
  hist.push(rec);store.set('mec-hist',hist.slice(-5000));
  let t,p;
- if(S0){
+ if(T0){const nd=rNext(hist);
+  if(nd>28){t='¡Completaste el reto de 28 días!';p='Enorme. Podés repetirlo desde el día 1 o seguir con tu plan y la fuerza con pesas.'}
+  else{t=`¡Día ${T0.day} hecho!`;p=f==='cansado'?'Si te costó mucho, usá las opciones más fáciles de cada ejercicio. ':'';
+   p+=`Próximo: día ${nd}, ${rLabel(nd).toLowerCase()}.`}
+ }else if(S0){
   const fb=flv.l;flv.p+=f==='ganas'?1:f==='justo'?.5:-1.5;
   if(flv.p>=2&&flv.l<FL.length-1){flv.l++;flv.p=0}else if(flv.p>=2){flv.p=1}
   else if(flv.p<=-2&&flv.l>0){flv.l--;flv.p=0}else if(flv.p<=-2){flv.p=-1}
@@ -600,10 +657,12 @@ function answer(f){
   else {t='¡Bien ahí!';p=`Repetimos nivel ${lv.l+1} (${L.m} min). ${hint()}`}
  }else{t='¡Bien ahí!';p=R0?(R0.bike?'Quedó anotado tu paseo en bici.':`Quedó anotada tu caminata. Para que sume a tu plan, caminá al menos ${LV[lv.l].m} minutos.`):'Quedó anotado. El modo Mi plan es el que se acomoda según cómo te va.'}
  {const kc=kcal(sm,sMet);if(kc)p+=` Gastaste unas ${kc} calorías.`}
+ if(!T0&&!S0&&(R0||plan)&&rDone(hist).size>0){const nd=rNext(hist);if(nd<=28&&rKind(nd)==='walk'){const r=rGet();r.rest=[...new Set([...r.rest,nd])];store.set('mec-reto',r);touch('reto');p+=` También quedó hecho el día ${nd} del reto.`}}
  scheduleSync(800);
  $('feelT').textContent=t;$('feelP').textContent=p;$('feelQ').hidden=true;$('feelA').hidden=false;
  if(R0){outRec=null;oReset()}
  if(S0){strRec=null;fReset()}
+ if(T0){retoRec=null;rReset()}
  build();top();render();history();water();
 }
 
@@ -635,10 +694,10 @@ $('skip').addEventListener('click',()=>{if(finished)return;if(idx>=blocks.length
 $('prev').addEventListener('click',()=>{if(finished)return;go(rem<(blocks[idx][1]*1000-3000)?idx:idx-1)});
 $('plan').addEventListener('click',ev=>{const b=ev.target.closest('.step');if(b&&!finished)go(+b.dataset.i)});
 $('opts').addEventListener('click',ev=>{const b=ev.target.closest('[data-f]');if(b)answer(b.dataset.f)});
-$('mode').addEventListener('click',ev=>{const b=ev.target.closest('[data-mode]');if(!b||running||oOn()||F.on)return;cfg.mode=b.dataset.mode;store.set('mec-cfg',cfg);touch('cfg');build();top();render()});
+$('mode').addEventListener('click',ev=>{const b=ev.target.closest('[data-mode]');if(!b||running||oOn()||F.on||RT.on)return;cfg.mode=b.dataset.mode;store.set('mec-cfg',cfg);touch('cfg');build();top();render()});
 $('routines').addEventListener('click',ev=>{const b=ev.target.closest('[data-r]');if(!b||running)return;cfg.r=b.dataset.r;store.set('mec-cfg',cfg);touch('cfg');build();top();render()});
 $('mins').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]');if(!b||running)return;cfg.m=+b.dataset.m;store.set('mec-cfg',cfg);touch('cfg');build();top();render()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(running||O.run||F.on)wake(true);water()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(running||O.run||F.on||RT.on)wake(true);water()}});
 
 function days(){return new Set(store.get('mec-dias',[]))}
 function markToday(){const s=days();s.add(iso(new Date()));store.set('mec-dias',[...s].slice(-60));history();water()}
@@ -651,7 +710,7 @@ function history(){
  $('mark').hidden=ds.has(iso(t));
  const all=store.get('mec-hist',[]),h=all.slice(-6).reverse();
  $('hist').innerHTML=h.map(x=>{const [y,m,d]=String(x.d).split('-');const f=own(FEEL,x.f)?FEEL[x.f]:'';const k=kx(x);
-  return `<li><span>${+d}/${+m} · ${+x.m||0} min${x.o?(x.b?' · bici':' · afuera')+(x.km?' '+String(+x.km).replace('.',',')+' km':''):''}${x.fz?' · fuerza F'+(+x.fz):''}${x.n?' · nivel '+(+x.n):''}${k?' · ~'+k+' kcal':''}</span><span>${f}</span></li>`}).join('');
+  return `<li><span>${+d}/${+m} · ${+x.m||0} min${x.o?(x.b?' · bici':' · afuera')+(x.km?' '+String(+x.km).replace('.',',')+' km':''):''}${x.fz?' · fuerza F'+(+x.fz):''}${x.rt?' · reto día '+(+x.rt):''}${x.n?' · nivel '+(+x.n):''}${k?' · ~'+k+' kcal':''}</span><span>${f}</span></li>`}).join('');
  const tm=all.reduce((a,x)=>a+(+x.m||0),0);
  const tkc=all.reduce((s,x)=>s+kx(x),0);
  $('htot').textContent=all.length?`${all.length} ${all.length===1?'sesión':'sesiones'} en total, ${tm} minutos de movimiento${tkc?', ~'+tkc.toLocaleString('es-AR')+' kcal':''}.`:'';
@@ -708,7 +767,7 @@ $('pesoOk').addEventListener('click',()=>{const v=parseFloat(String($('peso').va
 const DRE=/^\d{4}-\d{2}-\d{2}$/;
 let dl=null,pending=null;
 function bkInfo(){const b=store.get('mec-backup',null);$('bkInfo').textContent=typeof b==='string'&&DRE.test(b)?`Último respaldo: ${+b.slice(8)}/${+b.slice(5,7)}/${b.slice(0,4)}. Conviene hacer uno por semana.`:'Todavía no hiciste ningún respaldo.'}
-function dump(){return JSON.stringify({app:'movete-en-casa',v:1,fecha:iso(new Date()),cfg,lvl:lv,flvl:flv,fw,hist:store.get('mec-hist',[]),dias:store.get('mec-dias',[]),peso:peso(),agua:store.get('mec-agua',{})})}
+function dump(){return JSON.stringify({app:'movete-en-casa',v:1,fecha:iso(new Date()),cfg,lvl:lv,flvl:flv,fw,reto:rGet(),hist:store.get('mec-hist',[]),dias:store.get('mec-dias',[]),peso:peso(),agua:store.get('mec-agua',{})})}
 function msg(t){$('bkMsg').textContent=t}
 function saved(){store.set('mec-backup',iso(new Date()));bkInfo()}
 $('bkSave').addEventListener('click',()=>{
@@ -728,7 +787,7 @@ function clean(o){
  if(!o||typeof o!=='object'||o.app!=='movete-en-casa')throw 0;
  const num=(x,a,b)=>{x=+x;return Number.isFinite(x)?Math.max(a,Math.min(b,x)):a};
  const hist=(Array.isArray(o.hist)?o.hist:[]).filter(x=>x&&typeof x.d==='string'&&DRE.test(x.d)).slice(-5000)
-  .map(x=>({d:x.d,m:Math.round(num(x.m,0,300)),n:Math.round(num(x.n,0,LV.length)),f:typeof x.f==='string'&&own(FEEL,x.f)?x.f:'justo',met:x.met==null?3.3:num(x.met,1,8),t:Number.isFinite(+x.t)&&+x.t>0?+x.t:undefined,k:Number.isFinite(+x.k)&&+x.k>0?Math.round(Math.min(+x.k,5000)):undefined,o:x.o?1:undefined,b:x.b?1:undefined,fz:Number.isFinite(+x.fz)&&+x.fz>0?Math.round(Math.min(+x.fz,FL.length)):undefined,km:Number.isFinite(+x.km)&&+x.km>0?Math.round(Math.min(+x.km,100)*100)/100:undefined}));
+  .map(x=>({d:x.d,m:Math.round(num(x.m,0,300)),n:Math.round(num(x.n,0,LV.length)),f:typeof x.f==='string'&&own(FEEL,x.f)?x.f:'justo',met:x.met==null?3.3:num(x.met,1,8),t:Number.isFinite(+x.t)&&+x.t>0?+x.t:undefined,k:Number.isFinite(+x.k)&&+x.k>0?Math.round(Math.min(+x.k,5000)):undefined,o:x.o?1:undefined,b:x.b?1:undefined,rt:Number.isFinite(+x.rt)&&+x.rt>=1&&+x.rt<=28?Math.round(+x.rt):undefined,rg:Number.isFinite(+x.rg)?Math.round(+x.rg):undefined,fz:Number.isFinite(+x.fz)&&+x.fz>0?Math.round(Math.min(+x.fz,FL.length)):undefined,km:Number.isFinite(+x.km)&&+x.km>0?Math.round(Math.min(+x.km,100)*100)/100:undefined}));
  const dias=(Array.isArray(o.dias)?o.dias:[]).filter(d=>typeof d==='string'&&DRE.test(d)).slice(-400);
  const agua={};
  if(o.agua&&typeof o.agua==='object')for(const k of Object.keys(o.agua).filter(k=>DRE.test(k)).sort().slice(-14)){
@@ -737,8 +796,9 @@ function clean(o){
  return{hist,dias,agua,
   lvl:{l:Math.round(num(l.l,0,LV.length-1)),p:num(l.p,-2,2)},
   flvl:{l:Math.round(num((o.flvl||{}).l,0,FL.length-1)),p:num((o.flvl||{}).p,-2,2)},
+  reto:(()=>{const r=o.reto&&typeof o.reto==='object'?o.reto:{};return{gen:Math.round(num(r.gen,0,1e6)),rest:(Array.isArray(r.rest)?r.rest:[]).map(Number).filter(d=>Number.isInteger(d)&&d>=1&&d<=28)}})(),
   fw:(()=>{const r={},src=o.fw&&typeof o.fw==='object'?o.fw:{};for(const x of FX)if(x.w&&WEIGHTS.includes(+src[x.k]))r[x.k]=+src[x.k];return r})(),
-  cfg:{mode:['free','out','str'].includes(c.mode)?c.mode:'plan',r:typeof c.r==='string'&&own(ROUT,c.r)?c.r:'caminata',m:MINS.includes(+c.m)?+c.m:20},
+  cfg:{mode:['free','out','str','reto'].includes(c.mode)?c.mode:'plan',r:typeof c.r==='string'&&own(ROUT,c.r)?c.r:'caminata',m:MINS.includes(+c.m)?+c.m:20},
   peso:+o.peso>=30&&+o.peso<=250?Math.round(+o.peso*10)/10:0,
   fecha:typeof o.fecha==='string'&&DRE.test(o.fecha)?o.fecha:''};
 }
@@ -760,8 +820,8 @@ $('bkNo').addEventListener('click',()=>{pending=null;$('bkConf').hidden=true;msg
 $('bkYes').addEventListener('click',()=>{
  if(!pending||running)return;
  const o=pending;pending=null;
- store.set('mec-hist',o.hist);store.set('mec-dias',o.dias);store.set('mec-agua',o.agua);store.set('mec-lvl',o.lvl);store.set('mec-flvl',o.flvl);store.set('mec-fw',o.fw);flv=o.flvl;fw=o.fw;store.set('mec-cfg',o.cfg);if(o.peso){store.set('mec-peso',o.peso);$('peso').value=o.peso}
- ['lvl','cfg','peso','flvl','fw'].forEach(touch);scheduleSync(500);
+ store.set('mec-hist',o.hist);store.set('mec-dias',o.dias);store.set('mec-agua',o.agua);store.set('mec-lvl',o.lvl);store.set('mec-flvl',o.flvl);store.set('mec-fw',o.fw);flv=o.flvl;fw=o.fw;store.set('mec-reto',o.reto);store.set('mec-cfg',o.cfg);if(o.peso){store.set('mec-peso',o.peso);$('peso').value=o.peso}
+ ['lvl','cfg','peso','flvl','fw','reto'].forEach(touch);scheduleSync(500);
  lv=o.lvl;cfg=o.cfg;$('bkConf').hidden=true;$('bkText').value='';$('feel').classList.remove('show');
  build();top();render();history();water();
  msg(`¡Listo! Recuperaste ${o.hist.length} sesiones y seguís en el nivel ${lv.l+1}.`);
@@ -962,6 +1022,92 @@ const fT=setInterval(()=>{
   if(r<=0){beep(660,300,2);fNext();return}}
  fRender()},250);
 
+/* ---- Reto 28 días ---- */
+let retoRec=null;
+const RT={on:false,steps:[],i:0,endAt:0,rem:0,paused:false,t0:0,pMs:0,pAt:0,s3:0,sh:0,day:0};
+function rGet(){const r=store.get('mec-reto',{gen:0,rest:[]});return{gen:+r.gen||0,rest:Array.isArray(r.rest)?r.rest.filter(d=>Number.isInteger(d)&&d>=1&&d<=28):[]}}
+function rDone(h){const r=rGet(),d=new Set(r.rest);for(const x of h||store.get('mec-hist',[]))if(x.rt&&(+x.rg||0)===r.gen)d.add(+x.rt);return d}
+function rNext(h){const d=rDone(h);for(let i=1;i<=28;i++)if(!d.has(i))return i;return 29}
+function rKind(day){return RDAY[(day-1)%7]}
+function rWeek(day){return Math.min(4,Math.ceil(day/7))}
+function rLabel(day){const k=rKind(day);return k==='walk'?'Caminata o descanso activo':k==='rest'?'Descanso':RTYPE[k].n}
+function rBuild(day){const w=rWeek(day),P=RW[w-1],ex=RTYPE[rKind(day)].x(w),st=[{t:'warm',d:180}];
+ for(let r=1;r<=P.n;r++){ex.forEach((e,i)=>{st.push({t:'work',e,r,R:P.n,d:P.w});const last=i===ex.length-1;if(!(last&&r===P.n))st.push({t:'rest',d:last?60:P.r,round:last})})}
+ st.push({t:'cool',d:120});return st}
+function rEst(day){return Math.round(rBuild(day).reduce((a,b)=>a+b.d,0)/60)}
+function rRender(){
+ const done=rDone(),nd=rNext(),day=RT.on?RT.day:nd;
+ $('rgrid').innerHTML=Array.from({length:28},(_,i)=>{const d=i+1,k=rKind(d);return `<span class="${done.has(d)?'ok':k!=='walk'&&k!=='rest'?'tr':''}${d===day&&day<=28?' nx':''}">${d}</span>`}).join('');
+ if(day>28){$('rT').textContent='¡Reto completado!';$('rD').textContent='Hiciste los 28 días';
+  $('rstep').textContent='';$('rname').textContent='¡Lo lograste!';$('rbig').textContent='28/28';$('rsub').textContent='Podés reiniciarlo abajo para repetirlo';$('rhow').textContent='';
+  $('rtrain').hidden=true;$('rrest').hidden=true;$('rnext').textContent='';$('rbar').style.width='100%';$('rdoneT').textContent='';$('rleft').textContent='';return}
+ const k=rKind(day),w=rWeek(day),P=RW[w-1];
+ $('rT').textContent=`Día ${day} de 28 · semana ${w}`;
+ $('rD').textContent=k==='walk'||k==='rest'?rLabel(day):`${rLabel(day)} · ${P.n} vueltas · ${P.w} s por ejercicio · unos ${rEst(day)} min`;
+ const train=k!=='walk'&&k!=='rest';
+ $('rtrain').hidden=!train;$('rrest').hidden=train;$('rwalk').hidden=k!=='walk';
+ if(!train){$('rstep').textContent=`Día ${day}`;$('rname').textContent=rLabel(day);$('rbig').textContent=k==='walk'?'Caminar':'Descansar';
+  $('rsub').textContent=k==='walk'?'Una caminata de tu plan, adentro o afuera':'Hoy el cuerpo se recupera y se fortalece';
+  $('rhow').textContent=k==='walk'?'Hacé la caminata de tu plan (Mi plan o Afuera) y marcá el día como hecho. Cuenta igual si fuiste en bici.':'Descansar también es parte del reto. Podés estirar suave o caminar tranqui si tenés ganas.';
+  $('rnext').textContent=`Mañana: día ${day+1<=28?day+1+', '+rLabel(day+1).toLowerCase():'—'}`;
+  $('rbar').style.width=(100*(done.size)/28)+'%';$('rdoneT').textContent=`${done.size} de 28 días hechos`;$('rleft').textContent='';return}
+ if(!RT.on){const ex=RTYPE[k].x(w);
+  $('rstep').textContent=`Día ${day}`;$('rname').textContent=RTYPE[k].n;$('rbig').textContent=`${P.w}s`;$('rsub').textContent=`${ex.length} ejercicios · ${P.n} vueltas · ${P.r} s de descanso entre cada uno`;
+  $('rhow').textContent='Ejercicios: '+ex.map(e=>RX[e].n).join(', ')+'. Arranca con 3 minutos de entrada en calor.';
+  $('rnext').textContent='';$('rgo').textContent='Empezar';$('rskip').disabled=true;$('rend').disabled=true;
+  $('rbar').style.width=(100*done.size/28)+'%';$('rdoneT').textContent=`${done.size} de 28 días hechos`;$('rleft').textContent='';return}
+ const st=RT.steps[RT.i],left=Math.max(0,RT.paused?RT.rem:RT.endAt-Date.now());
+ $('rstep').textContent=st.t==='work'?`Vuelta ${st.r} de ${st.R}`:`Paso ${RT.i+1} de ${RT.steps.length}`;
+ if(st.t==='warm'){$('rname').textContent='Entrada en calor';$('rsub').textContent='Marcha suave y mové los brazos';$('rhow').textContent='Marchá en el lugar, círculos con hombros y brazos, y girá suave la cintura.'}
+ else if(st.t==='cool'){$('rname').textContent='Estirar';$('rsub').textContent='Sin rebotes, respirando';$('rhow').textContent='Estirá piernas, brazos, pecho y espalda, unos 20 segundos cada uno.'}
+ else if(st.t==='rest'){$('rname').textContent='Descanso';$('rsub').textContent=st.round?'Fin de la vuelta: un trago de agua':'Respirá tranqui';$('rhow').textContent=''}
+ else{$('rname').textContent=RX[st.e].n;$('rsub').textContent='¡Dale, a tu ritmo!';$('rhow').textContent=RX[st.e].h}
+ $('rbig').textContent=fmt(left/1000);
+ const n=RT.steps[RT.i+1],m=n&&n.t==='rest'?RT.steps[RT.i+2]:n;
+ $('rnext').textContent=!n?'Último paso, ¡ya casi!':m&&m.t==='work'?'Después: '+RX[m.e].n:m&&m.t==='cool'?'Después: estirar':'';
+ $('rgo').textContent=RT.paused?'Seguir':'Pausa';$('rskip').disabled=false;$('rend').disabled=false;
+ $('rbar').style.width=(100*RT.i/RT.steps.length)+'%';
+ const a=rAct();$('rdoneT').textContent=fmt(a/1000)+' en movimiento';$('rleft').textContent=`Día ${RT.day}`}
+function rAct(){return Math.max(0,Date.now()-RT.t0-RT.pMs-(RT.paused?Date.now()-RT.pAt:0))}
+function rEnter(i){RT.i=i;RT.s3=0;RT.sh=0;RT.paused=false;const st=RT.steps[i];RT.endAt=Date.now()+st.d*1000;RT.rem=st.d*1000;
+ if(st.t==='warm')speak(`Día ${RT.day} del reto: ${rLabel(RT.day).toLowerCase()}. Arrancamos con tres minutos de entrada en calor: marchá suave y mové los brazos.`);
+ else if(st.t==='work')speak(`${st.r>1&&RT.steps[i-1]&&RT.steps[i-1].round?'Vuelta '+st.r+'. ':''}${RX[st.e].n}, ${st.d} segundos. ¡Vamos!`);
+ else if(st.t==='rest'){const n=RT.steps[i+1];speak(`Descanso.${st.round?' Terminaste la vuelta, un trago de agua.':''}${n&&n.t==='work'?' Ahora viene: '+RX[n.e].n+'.':''}`)}
+ else speak('¡Muy bien! Terminamos. Dos minutos para estirar, sin rebotes.');
+ rRender()}
+function rNextStep(){if(RT.i+1>=RT.steps.length)rFinish();else rEnter(RT.i+1)}
+function rStart(){const day=rNext();if(day>28)return;outRec=null;strRec=null;retoRec=null;$('feel').classList.remove('show');
+ RT.day=day;RT.steps=rBuild(day);RT.on=true;RT.t0=Date.now();RT.pMs=0;wake(true);beep(660,180);rEnter(0)}
+function rFinish(){const min=Math.max(1,Math.round(rAct()/60000));RT.on=false;wake(false);beep(880,250,3);markToday();
+ retoRec={m:min,met:3.8,day:RT.day,gen:rGet().gen};const kc=kcal(min,3.8);
+ speak(`¡Día ${RT.day} del reto terminado! ${min} minutos.${kc?' Gastaste unas '+kc+' calorías.':''} Tomá agua y contame cómo te sentiste.`);
+ $('feelQ').hidden=false;$('feelA').hidden=true;$('feel').classList.add('show');$('feelW').disabled=false;$('feelW').textContent='Tomé un vaso';
+ rRender();$('rname').textContent='¡Día terminado!';$('rbig').textContent=`${min} min`;$('rsub').textContent='Contame abajo cómo te sentiste';$('rhow').textContent='';$('rtrain').hidden=true;
+ setTimeout(()=>{try{$('feel').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}},300)}
+function rReset(){RT.on=false;RT.steps=[];RT.i=0;RT.paused=false;rRender()}
+$('rgo').addEventListener('click',()=>{audio();
+ if(!RT.on){rStart();return}
+ if(RT.paused){RT.paused=false;RT.pMs+=Date.now()-RT.pAt;RT.endAt=Date.now()+RT.rem;speak('Seguimos.')}
+ else{RT.paused=true;RT.pAt=Date.now();RT.rem=Math.max(0,RT.endAt-Date.now());speak('Pausa.')}
+ rRender()});
+$('rskip').addEventListener('click',()=>{if(!RT.on)return;if(RT.paused){RT.paused=false;RT.pMs+=Date.now()-RT.pAt}beep(660,120);rNextStep()});
+$('rend').addEventListener('click',()=>{if(!RT.on)return;if(RT.i>=Math.floor(RT.steps.length/2))rFinish();else{rReset();speak('Día cancelado. Cuando quieras, lo hacés de nuevo.')}});
+$('rdone').addEventListener('click',()=>{const day=rNext();if(day>28)return;const k=rKind(day);if(k!=='walk'&&k!=='rest')return;
+ const r=rGet();r.rest=[...new Set([...r.rest,day])];store.set('mec-reto',r);touch('reto');if(k==='walk')markToday();scheduleSync();rRender();speak(`Día ${day} hecho.`,true)});
+$('rwalk').addEventListener('click',()=>{if(running||oOn()||F.on||RT.on)return;cfg.mode='out';store.set('mec-oact','walk');store.set('mec-cfg',cfg);touch('cfg');top();render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}});
+$('rreset').addEventListener('click',()=>{if(!RT.on)$('rconf').hidden=false});
+$('rno').addEventListener('click',()=>{$('rconf').hidden=true});
+$('ryes').addEventListener('click',()=>{const r=rGet();store.set('mec-reto',{gen:r.gen+1,rest:[]});touch('reto');$('rconf').hidden=true;scheduleSync();rRender()});
+const rTk=setInterval(()=>{
+ if(!RT.on||cfg.mode!=='reto')return;
+ const st=RT.steps[RT.i];if(!st)return;
+ if(!RT.paused){const r=RT.endAt-Date.now();
+  if(st.t==='work'&&RX[st.e].half&&!RT.sh&&r<=st.d*500){RT.sh=1;speak(RX[st.e].half,true)}
+  if(st.t==='work'&&st.d>=40&&!RT.sh&&!RX[st.e].half&&r<=st.d*500){RT.sh=1;speak('Mitad.',true)}
+  if(r<=3000&&!RT.s3){RT.s3=1;beep(520,120)}
+  if(r<=0){beep(660,300,2);rNextStep();return}}
+ rRender()},250);
+
 /* Modo bolsillo: pantalla negra que ignora toques */
 let pkT=null,pkS=0,pkR=null;
 function pocket(on){
@@ -1017,10 +1163,10 @@ function syUI(){const on=!!(tok()&&gid());$('syOff').hidden=on;$('syOn').hidden=
 async function gh(path,opt){opt=opt||{};
  const r=await fetch(API+path,{method:opt.method||'GET',body:opt.body,cache:'no-store',headers:Object.assign({Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json'},opt.body?{'Content-Type':'application/json'}:{})});
  if(!r.ok){const e=new Error('http');e.status=r.status;throw e}return r.status===204?null:r.json()}
-function local(){const m=store.get('mec-meta',{});return{app:'movete-en-casa',v:2,hist:store.get('mec-hist',[]),dias:store.get('mec-dias',[]),agua:store.get('mec-agua',{}),aguaDel:store.get('mec-agua-del',[]),lvl:lv,flvl:flv,fw,cfg,peso:peso(),meta:m&&typeof m==='object'?m:{}}}
+function local(){const m=store.get('mec-meta',{});return{app:'movete-en-casa',v:2,hist:store.get('mec-hist',[]),dias:store.get('mec-dias',[]),agua:store.get('mec-agua',{}),aguaDel:store.get('mec-agua-del',[]),lvl:lv,flvl:flv,fw,reto:rGet(),cfg,peso:peso(),meta:m&&typeof m==='object'?m:{}}}
 function sanitize(o){const c=clean(o);c.app='movete-en-casa';c.v=2;delete c.fecha;
  c.aguaDel=(Array.isArray(o.aguaDel)?o.aguaDel:[]).map(Number).filter(Number.isFinite).slice(-300);
- c.meta={};if(o.meta&&typeof o.meta==='object')for(const k of ['lvl','cfg','peso','flvl','fw'])if(Number.isFinite(+o.meta[k]))c.meta[k]=+o.meta[k];
+ c.meta={};if(o.meta&&typeof o.meta==='object')for(const k of ['lvl','cfg','peso','flvl','fw','reto'])if(Number.isFinite(+o.meta[k]))c.meta[k]=+o.meta[k];
  return c}
 function merge(L,R){
  const seen=new Set(),hist=[];
@@ -1031,9 +1177,9 @@ function merge(L,R){
  for(const k of [...new Set([...Object.keys(L.agua),...Object.keys(R.agua)])].sort().slice(-14))
   agua[k]=[...new Set([...(L.agua[k]||[]),...(R.agua[k]||[])])].filter(x=>!del.has(x)).sort((a,b)=>a-b);
  const pick=k=>(+(R.meta[k]||0))>(+(L.meta[k]||0))?R:L,meta={};
- for(const k of ['lvl','cfg','peso','flvl','fw'])meta[k]=Math.max(+(L.meta[k]||0),+(R.meta[k]||0));
+ for(const k of ['lvl','cfg','peso','flvl','fw','reto'])meta[k]=Math.max(+(L.meta[k]||0),+(R.meta[k]||0));
  const pk=pick('peso');
- return{app:'movete-en-casa',v:2,hist:hist.slice(-5000),dias,agua,aguaDel,lvl:hist.some(x=>x.n)?replay(hist.slice(-5000)):pick('lvl').lvl,flvl:hist.some(x=>x.fz)?replayF(hist.slice(-5000)):pick('flvl').flvl,fw:pick('fw').fw,cfg:pick('cfg').cfg,peso:pk.peso||L.peso||R.peso||0,meta}}
+ return{app:'movete-en-casa',v:2,hist:hist.slice(-5000),dias,agua,aguaDel,lvl:hist.some(x=>x.n)?replay(hist.slice(-5000)):pick('lvl').lvl,flvl:hist.some(x=>x.fz)?replayF(hist.slice(-5000)):pick('flvl').flvl,fw:pick('fw').fw,reto:(()=>{const a=L.reto,b=R.reto;if(a.gen!==b.gen)return a.gen>b.gen?a:b;return{gen:a.gen,rest:[...new Set([...a.rest,...b.rest])].sort((x,y)=>x-y)}})(),cfg:pick('cfg').cfg,peso:pk.peso||L.peso||R.peso||0,meta}}
 function replayF(h){let l=0,p=0;const tp=FL.length-1;
  for(const x of h){if(!x.fz)continue;p+=x.f==='ganas'?1:x.f==='justo'?.5:-1.5;
   if(p>=2&&l<tp){l++;p=0}else if(p>=2)p=1;else if(p<=-2&&l>0){l--;p=0}else if(p<=-2)p=-1}
@@ -1044,13 +1190,13 @@ function replay(h){let l=0,p=0;const top=LV.length-1;
  return{l,p}}
 function apply(m){
  store.set('mec-hist',m.hist);store.set('mec-dias',m.dias);store.set('mec-agua',m.agua);store.set('mec-agua-del',m.aguaDel);
- store.set('mec-lvl',m.lvl);store.set('mec-flvl',m.flvl);store.set('mec-fw',m.fw);flv=m.flvl;fw=m.fw;store.set('mec-cfg',m.cfg);if(m.peso)store.set('mec-peso',m.peso);store.set('mec-meta',m.meta);
+ store.set('mec-lvl',m.lvl);store.set('mec-flvl',m.flvl);store.set('mec-fw',m.fw);flv=m.flvl;fw=m.fw;store.set('mec-reto',m.reto);store.set('mec-cfg',m.cfg);if(m.peso)store.set('mec-peso',m.peso);store.set('mec-meta',m.meta);
  lv=m.lvl;cfg=m.cfg;$('peso').value=peso()||'';
  if(!running&&!finished){build();render()}top();history();water()}
 function scheduleSync(ms){if(!tok()||!gid())return;clearTimeout(syT);syT=setTimeout(syncNow,ms||2000)}
 async function syncNow(){
  if(!tok()||!gid())return;
- if(syncing||running||oOn()||F.on){again=true;if(!syncing)setTimeout(()=>{if(!running&&!oOn()&&!F.on)syncNow();},5000);return}
+ if(syncing||running||oOn()||F.on||RT.on){again=true;if(!syncing)setTimeout(()=>{if(!running&&!oOn()&&!F.on&&!RT.on)syncNow();},5000);return}
  syncing=true;syState('Sincronizando…');
  try{
   const g=await gh('/gists/'+encodeURIComponent(gid()));
